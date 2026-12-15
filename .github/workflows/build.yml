@@ -1,0 +1,31 @@
+name: Build RootWebDav APK
+on: [push, workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - name: Setup Properties & Self-Signed HTTPS Keystore
+        run: |
+          printf "android.useAndroidX=true\norg.gradle.jvmargs=-Xmx2048m\n" > gradle.properties
+          mkdir -p app/src/main/res/raw
+          keytool -genkeypair -alias webdav -keyalg RSA -keysize 2048 \
+            -storetype PKCS12 -keystore app/src/main/res/raw/keystore.p12 \
+            -validity 3650 -storepass webdav123 -keypass webdav123 \
+            -dname "CN=192.168.49.1, OU=Local, O=WebDAV, L=IN, S=RJ, C=IN"
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build APK
+        run: gradle assembleRelease
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: RootWebDav-APK
+          path: app/build/outputs/apk/release/app-release.apk
